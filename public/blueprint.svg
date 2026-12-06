@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 410" fill="none">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#8bc8ff" opacity=".22"/></pattern>
+    <radialGradient id="glow"><stop stop-color="#3986fc" stop-opacity=".62"/><stop offset="1" stop-color="#3986fc" stop-opacity="0"/></radialGradient>
+    <linearGradient id="wall" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#337ded"/><stop offset="1" stop-color="#153b82"/></linearGradient>
+  </defs>
+  <ellipse cx="334" cy="224" rx="300" ry="183" fill="url(#glow)"/>
+  <rect x="80" y="41" width="480" height="336" fill="url(#grid)"/>
+  <g stroke="#8ac6ff" opacity=".52"><path d="M80 64V41h23m434 0h23v23m0 290v23h-23m-434 0H80v-23M106 342h429M134 96h372M145 89v14m348-14v14M127 299v-83m-7 0h14m-14 83h14"/><path stroke-dasharray="4 7" d="M320 51v309M95 215h450"/><circle cx="324" cy="223" r="156"/></g>
+  <g stroke="#a5d9ff" stroke-linejoin="round" stroke-width="2">
+    <path fill="#174a9d" d="M161 309 333 254l158 48-169 58z"/>
+    <path fill="url(#wall)" d="M187 201 311 111l113 90v104l-112 36-125-41z"/>
+    <path fill="#133c81" d="m311 111 113 90 39-14-113-90zm113 90 39-14v103l-39 15z"/>
+    <path fill="#4289f7" d="m174 205 137-105 127 101-17 7-111-88-123 94z"/>
+    <path fill="#164481" d="M283 331v-90l54-12v103l-25 9z"/>
+    <path d="M312 236v104m14-58v8M214 230l44-13v47l-44 10zm22-7v46m-22-17 44-12m100-23 43 10v44l-43-10zm22 5v44m-22-27 43 10"/>
+    <path fill="#2273dc" d="m305 159 24 17-21 17-24-16z"/>
+  </g>
+  <g transform="translate(443 111)"><rect width="67" height="67" rx="19" fill="#1c60c1" stroke="#a5d9ff"/><path d="m19 34 10 10 19-22" stroke="#b8f9e3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g fill="#b4d9ff" font-family="monospace" font-size="10" letter-spacing="3"><text x="90" y="30">HLC / HOME FINANCE</text><text x="413" y="397">FIG. 01</text></g>
+</svg>

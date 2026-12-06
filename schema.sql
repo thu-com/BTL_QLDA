@@ -1,0 +1,76 @@
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('CUSTOMER','RELATIONSHIP_OFFICER','APPRAISER','ADMIN')),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)), password_hash TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS applications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE,
+  customer_id INTEGER NOT NULL REFERENCES users(id), assigned_to INTEGER REFERENCES users(id),
+  type TEXT NOT NULL CHECK(type IN ('HOUSE_CERTIFICATE','HOUSE_DEVELOPER')),
+  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT','VALIDATION_REQUIRED','PENDING_ASSESSMENT','ASSESSING','PRECHECK_PASSED','PRECHECK_FAILED','PRECHECK_INCOMPLETE','PENDING_REVIEW','UNDER_REVIEW','SUPPLEMENT_REQUIRED','RESUBMITTED','PENDING_REPORT','COMPLETED')),
+  version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+  personal TEXT NOT NULL DEFAULT '{}', loan TEXT NOT NULL DEFAULT '{}', finance TEXT NOT NULL DEFAULT '{}', property TEXT NOT NULL DEFAULT '{}'
+) STRICT;
+CREATE INDEX IF NOT EXISTS applications_customer ON applications(customer_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS applications_queue ON applications(status, assigned_to);
+CREATE TABLE IF NOT EXISTS application_history (
+  id INTEGER PRIMARY KEY, application_id INTEGER NOT NULL REFERENCES applications(id), status TEXT NOT NULL,
+  actor INTEGER REFERENCES users(id), at TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS documents (
+  id INTEGER PRIMARY KEY, application_id INTEGER NOT NULL REFERENCES applications(id), code TEXT NOT NULL,
+  name TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL, data BLOB NOT NULL, at TEXT NOT NULL,
+  previous_id INTEGER UNIQUE REFERENCES documents(id), current INTEGER NOT NULL DEFAULT 1 CHECK(current IN (0,1)),
+  status TEXT NOT NULL DEFAULT 'PENDING_VERIFICATION' CHECK(status IN ('PENDING_VERIFICATION','VALID','INVALID','SUPERSEDED'))
+) STRICT;
+CREATE UNIQUE INDEX IF NOT EXISTS documents_current ON documents(application_id, code) WHERE current=1;
+CREATE TABLE IF NOT EXISTS criteria_sets (
+  version INTEGER PRIMARY KEY, active INTEGER NOT NULL CHECK(active IN (0,1)), payload TEXT NOT NULL
+) STRICT;
+CREATE UNIQUE INDEX IF NOT EXISTS criterion_active ON criteria_sets(active) WHERE active=1;
+CREATE TABLE IF NOT EXISTS snapshots (
+  id INTEGER PRIMARY KEY, application_id INTEGER NOT NULL REFERENCES applications(id), number INTEGER NOT NULL,
+  criteria_version INTEGER NOT NULL REFERENCES criteria_sets(version), payload TEXT NOT NULL, hash TEXT NOT NULL,
+  at TEXT NOT NULL, UNIQUE(application_id, number)
+) STRICT;
+CREATE TABLE IF NOT EXISTS prechecks (
+  snapshot_id INTEGER PRIMARY KEY REFERENCES snapshots(id), payload TEXT NOT NULL, at TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS supplements (
+  id INTEGER PRIMARY KEY, application_id INTEGER NOT NULL REFERENCES applications(id), base_snapshot INTEGER NOT NULL REFERENCES snapshots(id),
+  submitted_snapshot INTEGER REFERENCES snapshots(id), status TEXT NOT NULL CHECK(status IN ('OPEN','SUBMITTED','ACCEPTED','REJECTED')),
+  items TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL
+) STRICT;
+CREATE UNIQUE INDEX IF NOT EXISTS supplement_open ON supplements(application_id) WHERE status IN ('OPEN','SUBMITTED');
+CREATE TABLE IF NOT EXISTS reviews (
+  application_id INTEGER PRIMARY KEY REFERENCES applications(id), snapshot_id INTEGER NOT NULL REFERENCES snapshots(id),
+  appraiser_id INTEGER NOT NULL REFERENCES users(id), payload TEXT NOT NULL, confirmed INTEGER NOT NULL DEFAULT 0 CHECK(confirmed IN (0,1)), at TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS reports (
+  application_id INTEGER PRIMARY KEY REFERENCES applications(id), code TEXT NOT NULL UNIQUE, payload TEXT NOT NULL,
+  pdf BLOB NOT NULL, hash TEXT NOT NULL, at TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, body TEXT NOT NULL,
+  link TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0 CHECK(read IN (0,1)), at TEXT NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS notifications_owner ON notifications(user_id, id DESC);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY, actor_id INTEGER REFERENCES users(id), action TEXT NOT NULL, target TEXT NOT NULL, at TEXT NOT NULL
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS snapshots_immutable BEFORE UPDATE ON snapshots BEGIN SELECT RAISE(ABORT,'immutable snapshot'); END;
+CREATE TRIGGER IF NOT EXISTS snapshots_keep BEFORE DELETE ON snapshots BEGIN SELECT RAISE(ABORT,'immutable snapshot'); END;
+CREATE TRIGGER IF NOT EXISTS audit_immutable BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT,'immutable audit'); END;
+CREATE TRIGGER IF NOT EXISTS audit_keep BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT,'immutable audit'); END;
+CREATE TRIGGER IF NOT EXISTS history_immutable BEFORE UPDATE ON application_history BEGIN SELECT RAISE(ABORT,'immutable history'); END;
+CREATE TRIGGER IF NOT EXISTS history_keep BEFORE DELETE ON application_history BEGIN SELECT RAISE(ABORT,'immutable history'); END;
+CREATE TRIGGER IF NOT EXISTS review_immutable BEFORE UPDATE ON reviews WHEN OLD.confirmed=1 BEGIN SELECT RAISE(ABORT,'confirmed review'); END;
+CREATE TRIGGER IF NOT EXISTS review_keep BEFORE DELETE ON reviews WHEN OLD.confirmed=1 BEGIN SELECT RAISE(ABORT,'confirmed review'); END;
+CREATE TRIGGER IF NOT EXISTS report_immutable BEFORE UPDATE ON reports BEGIN SELECT RAISE(ABORT,'issued report'); END;
+CREATE TRIGGER IF NOT EXISTS report_keep BEFORE DELETE ON reports BEGIN SELECT RAISE(ABORT,'issued report'); END;
